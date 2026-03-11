@@ -1,23 +1,40 @@
 name: Snyk Security Scan
+
 on:
   push:
     branches: [ master, main ]
   pull_request:
     branches: [ master, main ]
+
 jobs:
-  snyk:
+  snyk_security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      
-      # NEW STEP: This installs your dependencies so Snyk can actually see them
-      - name: Install dependencies
+      # 1. Pull the code from your GitHub Repo
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # 2. Build the environment so Snyk can see the "node_modules"
+      - name: Install Dependencies
         run: npm install
 
-      - name: Run Snyk to check for vulnerabilities
+      # 3. THE GATEKEEPER: Break the build if High/Critical issues are found
+      - name: Snyk Test (Security Gate)
         uses: snyk/actions/node@master
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+          # Opt-in to Node 24 to remove the deprecation warning
           FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true 
         with:
           args: --severity-threshold=high
+
+      # 4. THE REPORTER: Always update the Snyk Dashboard UI
+      # Using 'if: always()' ensures the UI reflects the scan even if Step 3 fails
+      - name: Snyk Monitor (Reporting)
+        if: always()
+        uses: snyk/actions/node@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+          FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+        with:
+          command: monitor
